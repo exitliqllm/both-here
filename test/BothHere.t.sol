@@ -119,6 +119,55 @@ contract BothHereTest {
         require(book.calendar(A, B, 0) == 0 && book.calendar(A, B, 1) == 1);
     }
 
+    function testStripAcrossMidnight() public {
+        vm.warp(256 days - 1);
+        require(!arrive(B, A, 255));
+        vm.warp(256 days);
+        require(!arrive(A, B, 256));
+        require(book.calendar(A, B, 0) == 0 && book.calendar(A, B, 1) == 0);
+        require(keccak256(bytes(book.strip(A, B, 255))) == keccak256(".)(........................."));
+        require(keccak256(bytes(book.strip(B, A, 255))) == keccak256("(..)........................"));
+
+        vm.warp(258 days);
+        require(!arrive(A, B, 258));
+        require(arrive(B, A, 258));
+        require(keccak256(bytes(book.strip(A, B, 255))) == keccak256(".)(...()...................."));
+    }
+
+    function testStripBoundsAndPairs() public {
+        require(!arrive(A, B, 0));
+        require(!arrive(C, B, 0));
+        vm.warp(13 days);
+        require(!arrive(B, A, 13));
+        vm.warp(14 days);
+        require(!arrive(A, B, 14));
+        require(keccak256(bytes(book.strip(A, B, 0))) == keccak256("(..........................)"));
+        require(keccak256(bytes(book.strip(A, B, type(uint256).max))) == keccak256("............................"));
+        vm.expectRevert(BothHere.InvalidPair.selector);
+        book.strip(A, A, 0);
+        vm.expectRevert(BothHere.InvalidPair.selector);
+        book.strip(B, address(0), 0);
+    }
+
+    function testFuzzStrip(uint16 startDay, uint32 pattern) public {
+        for (uint256 i; i < 14; ++i) {
+            uint256 day = uint256(startDay) + i;
+            vm.warp(day * 1 days);
+            if (pattern & (1 << (2 * i)) != 0) arrive(A, B, day);
+            if (pattern & (2 << (2 * i)) != 0) arrive(B, A, day);
+        }
+        bytes memory marks = bytes(book.strip(A, B, startDay));
+        bytes memory reversed = bytes(book.strip(B, A, startDay));
+        require(marks.length == 28 && reversed.length == 28);
+        for (uint256 i; i < 14; ++i) {
+            (bool a, bool b) = book.attendance(A, B, uint256(startDay) + i);
+            require(marks[2 * i] == (a ? bytes1("(") : bytes1(".")));
+            require(marks[2 * i + 1] == (b ? bytes1(")") : bytes1(".")));
+            require(reversed[2 * i] == (b ? bytes1("(") : bytes1(".")));
+            require(reversed[2 * i + 1] == (a ? bytes1(")") : bytes1(".")));
+        }
+    }
+
     function testDifferentPairsCannotCompleteEachOther() public {
         vm.warp(0);
         require(!arrive(A, B, 0));

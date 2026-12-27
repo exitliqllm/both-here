@@ -48,6 +48,24 @@ check-in is public even though it leaves a blank on the shared calendar.
 Anyone can name your address. A mark is not proof that two people met, or
 even that two different people control the addresses. Contracts can check in too.
 
+`strip(A,B,startDay)` returns 14 UTC days starting with `startDay`, oldest
+first, as 28 ASCII characters without spaces. Read two at a time: `..` neither,
+`(.` A alone, `.)` B alone, `()` both. **One-sided marks are public.**
+Swapping the addresses swaps who gets the left and right marks.
+
+For example, in `testStripAcrossMidnight`, B arrives one second before day
+256 starts and A arrives at midnight. Neither checks in on day 257. Both
+come back on day 258. Here is `strip(A,B,255)`:
+
+```text
+.)(...()....................
+```
+
+The first four characters, `.)(.`, span two calendar pages. Neither day
+counts as shared. Reverse the arguments and those characters become `(..)`.
+Only the `()` on day 258 counts. Trace this example locally with
+`forge test --offline --match-test testStripAcrossMidnight -vvvv`.
+
 `calendar(A,B,index)` returns a 256-bit page, identical in either order.
 Read from `firstDay() / 256` through `today() / 256` inclusive, using integer
 division. Day `d` is bit `d % 256` on page `d / 256`, least significant bit

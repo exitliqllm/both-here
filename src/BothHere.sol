@@ -55,6 +55,24 @@ contract BothHere {
         return a == low ? (left, right) : (right, left);
     }
 
+    /// @notice Fourteen UTC days from startDay, oldest first. Each day is .., (., .) or ().
+    /// @dev The left mark belongs to a and the right mark to b, regardless of address order.
+    function strip(address a, address b, uint256 startDay) external view returns (string memory) {
+        (address low, address high) = ordered(a, b);
+        bytes memory marks = new bytes(28);
+        for (uint256 i; i < 14; ++i) {
+            // Carry into the next page without wrapping a large startDay back to day zero.
+            uint256 offset = startDay % 256 + i;
+            Page storage page = pages[low][high][startDay / 256 + offset / 256];
+            uint256 bit = 1 << (offset % 256);
+            bool lowHere = page.fromLow & bit != 0;
+            bool highHere = page.fromHigh & bit != 0;
+            marks[2 * i] = (a == low ? lowHere : highHere) ? bytes1("(") : bytes1(".");
+            marks[2 * i + 1] = (a == low ? highHere : lowHere) ? bytes1(")") : bytes1(".");
+        }
+        return string(marks);
+    }
+
     /// @notice 256 days starting at day index * 256. Bit zero is the earliest day.
     function calendar(address a, address b, uint256 index) external view returns (uint256) {
         (address low, address high) = ordered(a, b);
